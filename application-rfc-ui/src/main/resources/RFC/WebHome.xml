@@ -50,52 +50,111 @@
   &lt;/p&gt;
   {{/html}}
 #end
-#if ($hasAdmin)
+## The migration and maintenance pages are reserved to the administrators of the wiki.
+#set ($wikiReference = $services.model.resolveDocument('XWiki.XWikiPreferences').wikiReference)
+#if ($services.security.authorization.hasAccess('admin', $wikiReference))
   ## Pages created with version 1.x of the application still hold an object of the old class.
-  #set ($legacyPagesQuery = $services.query.xwql("from doc.object('RFCCode.RFCClass') as rfc where doc.space &lt;&gt; 'RFCCode'"))
-  #if (!$legacyPagesQuery.setLimit(1).execute().isEmpty())
+  #set ($legacyPagesStatement = "from doc.object('RFCCode.RFCClass') as rfc where doc.space &lt;&gt; 'RFCCode'")
+  #if (!$services.query.xwql($legacyPagesStatement).setLimit(1).execute().isEmpty())
+
     {{warning}}
       {{translation key="rfc.home.legacyDataWarning"/}} [[{{translation key="rfc.home.legacyDataLink"/}}&gt;&gt;RFC.Code.RFCMigration]]
     {{/warning}}
   #end
+  ## Drafts left unedited for that many years can be closed from the maintenance page (which uses the same delay).
+  #set ($staleAfterYears = 2)
+  #set ($staleLimit = $datetool.calendar)
+  #set ($staleOffset = 0 - $staleAfterYears)
+  ## 1 is the calendar field of the year.
+  #set ($discard = $staleLimit.add(1, $staleOffset))
+  #set ($staleDraftsStatement = "from doc.object('RFC.Code.RFCClass') as rfc where rfc.status = 'draft'")
+  #set ($staleDraftsStatement = "$staleDraftsStatement and doc.date &lt; :limit and doc.translation = 0")
+  #set ($staleDraftsStatement = "$staleDraftsStatement and doc.fullName &lt;&gt; 'RFC.Code.RFCTemplate'")
+  #set ($staleDraftsQuery = $services.query.xwql($staleDraftsStatement).bindValue('limit', $staleLimit.time))
+  #if (!$staleDraftsQuery.addFilter('hidden').setLimit(1).execute().isEmpty())
+
+    {{info}}
+      {{translation key="rfc.home.staleDraftsInfo" parameters="$staleAfterYears"/}} [[{{translation key="rfc.home.staleDraftsLink"/}}&gt;&gt;RFC.Code.RFCMaintenance]]
+    {{/info}}
+  #end
 #end
-## Filter presets: a request parameter selects the filters applied to the listing below.
-#set ($presets = ['all', 'draft', 'proposed', 'final'])
+## Views: each one lists the RFCs in a given state. A request parameter selects the view.
+#set ($views = ['all', 'active', 'proposed', 'draft', 'rejected', 'obsolete'])
+## The status listed by each view. The other views do not depend on the status.
+#set ($viewStatuses = {'active': 'final', 'proposed': 'proposed', 'draft': 'draft', 'rejected': 'rejected',
+  'obsolete': 'obsolete'})
+#set ($currentUser = '')
 #if ($xcontext.userReference)
-  #set ($discard = $presets.add('mine'))
+  #set ($discard = $views.add('mine'))
+  ## The creator of a page is stored relative to the wiki of the page.
+  #set ($currentUser = $services.model.serialize($xcontext.userReference, 'compactwiki'))
 #end
-#set ($selectedPreset = "$!request.rfcFilter")
-#if (!$presets.contains($selectedPreset))
-  #set ($selectedPreset = 'all')
+#set ($selectedView = "$!request.rfcView")
+#if (!$views.contains($selectedView))
+  #set ($selectedView = 'all')
 #end
-#if ($selectedPreset == 'mine')
-  #set ($listFilters = "doc.creator=$escapetool.url($services.model.serialize($xcontext.userReference, 'local'))")
-#elseif ($selectedPreset != 'all')
-  #set ($listFilters = "status=$selectedPreset")
+## The number of RFCs in each view. Like the listing, it leaves out the hidden pages, the template and the
+## translations of a page.
+#set ($viewCounts = {})
+#foreach ($view in $views)
+  #set ($countStatement = "from doc.object('RFC.Code.RFCClass') as rfc where doc.translation = 0")
+  #set ($countStatement = "$countStatement and doc.fullName &lt;&gt; :template")
+  #set ($countBindings = {'template': 'RFC.Code.RFCTemplate'})
+  #if ($viewStatuses.containsKey($view))
+    #set ($countStatement = "$countStatement and rfc.status = :status")
+    #set ($discard = $countBindings.put('status', $viewStatuses.get($view)))
+  #elseif ($view == 'mine')
+    ## The listing can only filter the creator with a case-insensitive "contains", so the count does the same: a
+    ## user whose name contains the name of another user also sees the RFCs of that user in this view.
+    #set ($countStatement = "$countStatement and upper(doc.creator) like upper(:creator)")
+    #set ($discard = $countBindings.put('creator', "%${currentUser}%"))
+  #end
+  #set ($countQuery = $services.query.xwql($countStatement).addFilter('hidden'))
+  #set ($discard = $countQuery.bindValues($countBindings))
+  #set ($discard = $viewCounts.put($view, $countQuery.count()))
+#end
+#if ($viewCounts.get('all') == 0)
+
+  {{info}}{{translation key="rfc.home.empty"/}}{{/info}}
 #else
+  ## The filter and the sort applied to the listing by the selected view. The listing only filters on the properties
+  ## it displays, so the status and the creator must stay in its list of properties.
   #set ($listFilters = '')
-#end
-{{html clean="false"}}
-&lt;div class="rfc-filters"&gt;
-  &lt;span class="rfc-filters-label"&gt;$escapetool.xml($services.localization.render('rfc.home.filters.label'))&lt;/span&gt;
-  &lt;div class="btn-group" role="group"&gt;
-    #foreach ($preset in $presets)
-      #set ($presetClass = 'btn btn-default')
-      #if ($preset == $selectedPreset)
-        #set ($presetClass = "$presetClass active")
+  #if ($viewStatuses.containsKey($selectedView))
+    #set ($listFilters = "status=$viewStatuses.get($selectedView)")
+  #elseif ($selectedView == 'mine')
+    #set ($listFilters = "doc.creator=$escapetool.url($currentUser)")
+  #end
+  ## Work in progress is sorted by last activity, the other views by number.
+  #set ($listSort = 'number:desc')
+  #if ($selectedView == 'proposed' || $selectedView == 'draft' || $selectedView == 'mine')
+    #set ($listSort = 'doc.date:desc')
+  #end
+
+  {{html clean="false"}}
+  &lt;nav class="rfc-views" aria-label="$escapetool.xml($services.localization.render('rfc.home.views.label'))"&gt;
+    &lt;ul class="nav nav-pills"&gt;
+      #foreach ($view in $views)
+        &lt;li#if ($view == $selectedView) class="active"#end&gt;
+          #set ($viewURL = $escapetool.xml($doc.getURL('view', "rfcView=$view")))
+          &lt;a href="$viewURL"#if ($view == $selectedView) aria-current="page"#end&gt;
+            $escapetool.xml($services.localization.render("rfc.home.views.$view"))
+            &lt;span class="badge"&gt;$escapetool.xml($viewCounts.get($view))&lt;/span&gt;
+          &lt;/a&gt;
+        &lt;/li&gt;
       #end
-      &lt;a class="$presetClass" href="$escapetool.xml($doc.getURL('view', "rfcFilter=$preset"))"&gt;$escapetool.xml($services.localization.render("rfc.home.filters.$preset"))&lt;/a&gt;
-    #end
-  &lt;/div&gt;
-&lt;/div&gt;
-{{/html}}
+    &lt;/ul&gt;
+  &lt;/nav&gt;
+  #set ($viewHint = $services.localization.render("rfc.home.views.${selectedView}.hint"))
+  &lt;p class="rfc-view-hint text-muted"&gt;$escapetool.xml($viewHint)&lt;/p&gt;
+  {{/html}}
 
 {{liveData
   id="rfc"
   source="liveTable"
   sourceParameters="className=RFC.Code.RFCClass&amp;translationPrefix=rfc.livetable."
-  properties="number,doc.title,category,status,abstract,obsoletes,updates,doc.creator,doc.date,_actions"
-  sort="number:desc"
+  properties="number,doc.title,status,category,abstract,obsoletes,updates,doc.creator,doc.date,_actions"
+  sort="$listSort"
 #if ($listFilters != '')
   filters="$listFilters"
 #end
@@ -110,6 +169,7 @@
     ]
   }
 }{{/liveData}}
+#end
 {{/velocity}}</content>
   <object>
     <name>RFC.WebHome</name>
@@ -247,16 +307,15 @@
       <cache>long</cache>
     </property>
     <property>
-      <code>/* Filter presets above the list of RFCs. */
-.rfc-filters {
-  display: flex;
-  align-items: center;
-  gap: .75em;
-  flex-wrap: wrap;
-  margin-bottom: 1em;
+      <code>/* Views above the list of RFCs: one pill per view, with the number of RFCs it lists. */
+.rfc-views {
+  margin-bottom: .5em;
 }
-.rfc-filters-label {
-  font-weight: bold;
+.rfc-views .badge {
+  margin-left: .25em;
+}
+.rfc-view-hint {
+  margin-bottom: 1em;
 }</code>
     </property>
     <property>

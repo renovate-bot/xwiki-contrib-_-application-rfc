@@ -66,7 +66,7 @@
  * @return the pages that still hold an object of the old class, except the code pages of version 1.x
  *#
 #macro (getLegacyPages $result)
-  #set ($macro.query = $services.query.xwql("from doc.object('RFCCode.RFCClass') as rfc where doc.space &lt;&gt; 'RFCCode' order by doc.fullName"))
+  #set ($macro.query = $services.query.xwql("from doc.object('RFCCode.RFCClass') as rfc where doc.space &lt;&gt; 'RFCCode' and doc.translation = 0 order by doc.fullName"))
   #set ($result = $NULL)
   #setVariable("$result" $macro.query.execute())
 #end
@@ -155,7 +155,7 @@
  *#
 #macro (getUnnumberedRFCs $result)
   #set ($macro.pages = [])
-  #set ($macro.query = $services.query.xwql("from doc.object('RFC.Code.RFCClass') as rfc where doc.fullName &lt;&gt; :template order by doc.creationDate"))
+  #set ($macro.query = $services.query.xwql("from doc.object('RFC.Code.RFCClass') as rfc where doc.fullName &lt;&gt; :template and doc.translation = 0 order by doc.creationDate"))
   #foreach ($pageName in $macro.query.bindValue('template', 'RFC.Code.RFCTemplate').addFilter('hidden').execute())
     #set ($macro.page = $xwiki.getDocument($pageName))
     #if ($macro.page &amp;&amp; $macro.page.getObject($newClassName)
@@ -194,11 +194,13 @@
 {{velocity}}
 #set ($wikiReference = $services.model.resolveDocument('XWiki.XWikiPreferences').wikiReference)
 #if (!$services.security.authorization.hasAccess('admin', $wikiReference))
+
   {{error}}{{translation key="rfc.migration.accessDenied"/}}{{/error}}
 #else
   #set ($isValidPost = $request.method == 'POST' &amp;&amp; $services.csrf.isTokenValid($request.form_token))
   #set ($migrationAction = "$!request.rfcMigrationAction")
   #if ($request.method == 'POST' &amp;&amp; !$isValidPost)
+
     {{error}}{{translation key="rfc.migration.invalidToken"/}}{{/error}}
   #end
   ##
@@ -224,10 +226,11 @@
         #end
       #end
     #end
-    #set ($migratedCount = [$migratedPages.size()])
-    {{success}}{{translation key="rfc.migration.migrated" scriptParameters="migratedCount"/}}{{/success}}
+
+    {{success}}{{translation key="rfc.migration.migrated" parameters="$migratedPages.size()"/}}{{/success}}
     #if (!$failedPages.isEmpty())
       #set ($failedPagesList = "#displayFailedPageList($failedPages)")
+
       {{error}}
         {{translation key="rfc.migration.failed"/}}
         #displaySafeHTML($failedPagesList)
@@ -261,10 +264,11 @@
         #end
       #end
     #end
-    #set ($numberedCount = [$numberedPages.size()])
-    {{success}}{{translation key="rfc.migration.numbered" scriptParameters="numberedCount"/}}{{/success}}
+
+    {{success}}{{translation key="rfc.migration.numbered" parameters="$numberedPages.size()"/}}{{/success}}
     #if (!$notNumberedPages.isEmpty())
       #set ($notNumberedList = "#displayFailedPageList($notNumberedPages)")
+
       {{error}}
         {{translation key="rfc.migration.numbering.failed"/}}
         #displaySafeHTML($notNumberedList)
@@ -300,9 +304,11 @@
       #end
     #end
     #if ($notDeletedPages.isEmpty())
+
       {{success}}{{translation key="rfc.migration.cleanedUp"/}}{{/success}}
     #else
       #set ($notDeletedList = "#displayFailedPageList($notDeletedPages)")
+
       {{error}}
         {{translation key="rfc.migration.cleanup.failed"/}}
         #displaySafeHTML($notDeletedList)
@@ -367,6 +373,7 @@
   #else
     #if (!$pendingPages.isEmpty())
       {{warning}}{{translation key="rfc.migration.cleanup.pending"/}}{{/warning}}
+
     #end
     #set ($remainingCodePagesList = "#displayPageList($remainingCodePages)")
     #displaySafeHTML($remainingCodePagesList)

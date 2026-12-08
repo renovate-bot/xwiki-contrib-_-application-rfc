@@ -49,6 +49,7 @@ RFC.Code.RFCClass_status_draft=Brouillon
 RFC.Code.RFCClass_status_proposed=Proposé
 RFC.Code.RFCClass_status_final=Final
 RFC.Code.RFCClass_status_rejected=Rejeté
+RFC.Code.RFCClass_status_obsolete=Obsolète
 RFC.Code.RFCClass_abstract=Résumé
 RFC.Code.RFCClass_content=Contenu
 RFC.Code.RFCClass_obsoletes=Rend obsolète
@@ -58,7 +59,7 @@ RFC.Code.RFCClass_additionalAuthors=Auteurs supplémentaires
 # Class field hints (shown in edit mode)
 rfc.class.number.hint=Numéro séquentiel de la RFC, proposé automatiquement à la création.
 rfc.class.category.hint=Informatif décrit une pratique ou un système, expérimental propose une nouvelle façon de faire, bonne pratique en vigueur décrit des règles et procédures largement adoptées.
-rfc.class.status.hint=Brouillon pendant la rédaction, proposé une fois soumis aux commentaires, final une fois accepté, rejeté sinon.
+rfc.class.status.hint=Brouillon pendant la rédaction, proposé une fois soumis aux commentaires, final une fois accepté, rejeté sinon. Obsolète dès que la RFC ne s'applique plus, qu'une autre RFC la remplace ou non.
 rfc.class.abstract.hint=Un court résumé en texte brut de la RFC, affiché dans la liste des RFC.
 rfc.class.obsoletes.hint=Les RFC antérieures que celle-ci remplace.
 rfc.class.updates.hint=Les RFC antérieures que celle-ci amende sans les remplacer.
@@ -70,12 +71,24 @@ rfc.home.description=Une Request for Comments (RFC) est un document qui décrit 
 rfc.home.create=Créer une RFC
 rfc.home.legacyDataWarning=Des pages créées avec la version 1.x de l'application RFC ont été trouvées. Elles doivent être migrées avant d'apparaître dans la liste ci-dessous.
 rfc.home.legacyDataLink=Ouvrir la page de migration
-rfc.home.filters.label=Afficher
-rfc.home.filters.all=Toutes les RFC
-rfc.home.filters.draft=Brouillons
-rfc.home.filters.proposed=Proposées
-rfc.home.filters.final=Finales
-rfc.home.filters.mine=Les miennes
+rfc.home.staleDraftsInfo=Certains brouillons n''ont pas été modifiés depuis plus de {0} ans.
+rfc.home.staleDraftsLink=Ouvrir la page de maintenance
+rfc.home.empty=Il n'y a pas encore de RFC.
+rfc.home.views.label=Vues de la liste des RFC
+rfc.home.views.all=Toutes
+rfc.home.views.all.hint=Toutes les RFC, quel que soit leur statut.
+rfc.home.views.active=Actives
+rfc.home.views.active.hint=Les RFC acceptées qui s'appliquent actuellement.
+rfc.home.views.proposed=Ouvertes aux commentaires
+rfc.home.views.proposed.hint=Les RFC soumises aux commentaires : lisez-les et participez à la discussion.
+rfc.home.views.draft=Brouillons
+rfc.home.views.draft.hint=Les RFC en cours de rédaction.
+rfc.home.views.rejected=Rejetées
+rfc.home.views.rejected.hint=Les RFC qui n'ont pas été acceptées.
+rfc.home.views.obsolete=Obsolètes
+rfc.home.views.obsolete.hint=Les RFC qui ne s'appliquent plus, qu'une autre RFC les ait remplacées ou non.
+rfc.home.views.mine=Les miennes
+rfc.home.views.mine.hint=Les RFC que vous avez créées.
 
 # Live Data columns
 rfc.livetable.number=Numéro
@@ -96,12 +109,22 @@ rfc.livetable.emptyvalue=-
 rfc.sheet.description=Cette feuille affiche et modifie les pages qui contiennent un objet RFC.
 rfc.sheet.noObject=Cette page ne contient pas d'objet RFC, la feuille RFC ne peut donc pas l'afficher.
 rfc.sheet.author=Auteur
-rfc.sheet.obsoletedBy=Rendue obsolète par
 rfc.sheet.obsoletedWarning=Cette RFC a été rendue obsolète par :
-rfc.sheet.updatedBy=Mise à jour par
+rfc.sheet.obsoleteWarning=Cette RFC est obsolète.
+rfc.sheet.replacedBy=Elle a été remplacée par :
+rfc.sheet.pendingObsoletionInfo=Cette RFC serait rendue obsolète par les RFC suivantes, qui ne sont pas encore finales :
+rfc.sheet.notMarkedInfo=Cette RFC rend obsolètes les RFC suivantes, qui ne sont pas encore marquées comme obsolètes :
+rfc.sheet.markObsolete=Marquer cette RFC comme obsolète
+rfc.sheet.markObsoleted=Les marquer comme obsolètes
+rfc.sheet.markObsolete.comment=Marquée comme obsolète
+rfc.sheet.markObsolete.failed=Les RFC suivantes n'ont pas pu être marquées comme obsolètes :
+rfc.sheet.markObsolete.notEditable=vous n'avez pas le droit de la modifier
+rfc.sheet.invalidToken=La requête n'a pas été acceptée (jeton de formulaire invalide). Veuillez réessayer.
 rfc.sheet.updatedInfo=Cette RFC a été mise à jour par :
+rfc.sheet.pendingUpdateInfo=Cette RFC serait mise à jour par les RFC suivantes, qui ne sont pas encore finales :
 rfc.sheet.duplicateNumberWarning=Une autre RFC porte le même numéro :
 rfc.sheet.linkLabel=RFC {0,number,#} : {1}
+rfc.sheet.linkStatus=({0})
 rfc.sheet.discussion=Discussion
 rfc.sheet.comments={0,choice,0#Aucun commentaire pour l''instant|1#1 commentaire|1&lt;{0} commentaires}
 
@@ -111,10 +134,25 @@ rfc.templateProvider.description=Une Request for Comments : numérotée, avec un
 
 # Code space
 rfc.code.title=Code
-rfc.code.description=Cette page regroupe les pages techniques de l'application RFC : la classe, la feuille, le modèle et son fournisseur, les traductions et l'outil de migration. Ne les modifiez que si vous savez ce que vous faites.
+rfc.code.description=Cette page regroupe les pages techniques de l'application RFC : la classe, la feuille, le modèle et son fournisseur, les traductions, l'outil de migration et l'outil de maintenance. Ne les modifiez que si vous savez ce que vous faites.
 
 # Applications panel
 rfc.panel.label=RFC
+
+# Maintenance
+rfc.maintenance.title=Maintenance des RFC
+rfc.maintenance.accessDenied=Seuls les administrateurs du wiki peuvent utiliser la page de maintenance.
+rfc.maintenance.invalidToken=La requête n'a pas été acceptée (jeton de formulaire invalide). Veuillez réessayer.
+rfc.maintenance.staleDrafts.heading=Brouillons à l'abandon
+rfc.maintenance.staleDrafts.description=Les brouillons qui n''ont pas été modifiés depuis plus de {0} ans sont listés ci-dessous. Les clore passe leur statut à « Rejeté ». Les pages sont conservées : toute personne qui peut modifier un brouillon clos peut le rouvrir en rétablissant son statut.
+rfc.maintenance.staleDrafts.none=Aucun brouillon n''est resté sans modification depuis plus de {0} ans.
+rfc.maintenance.staleDrafts.lastEdited=dernière modification le {0}
+rfc.maintenance.staleDrafts.close=Clore ces brouillons
+rfc.maintenance.staleDrafts.closed={0} brouillon(s) clos.
+rfc.maintenance.staleDrafts.failed=Les brouillons suivants n'ont pas pu être clos :
+rfc.maintenance.staleDrafts.failed.rightsHint=Une page qui déclare des droits requis supérieurs à « script » ne peut pas être enregistrée depuis cette page. Changez son statut à la main, ou abaissez d'abord ses droits déclarés.
+rfc.maintenance.staleDrafts.comment=Brouillon clos après plus de {0} ans sans modification
+rfc.maintenance.reason.notEditable=vous n'avez pas le droit de le modifier
 
 # Migration from version 1.x
 rfc.migration.title=Migration des données RFC

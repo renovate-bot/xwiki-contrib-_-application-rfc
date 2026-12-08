@@ -2,7 +2,9 @@
 
 > "A Request for Comments (RFC) is a publication of the Internet Engineering Task Force (IETF) and the Internet Society, the principal technical development and standards-setting bodies for the Internet" ([Wikipedia](https://en.wikipedia.org/wiki/Request_for_Comments))
 
-This application provides a way for authoring documents that share some common traits with IETF's RFC. These documents can be used to describe different aspects inside an organization. An RFC has a category (informational, experimental or best current practice), a status (draft or final), an abstract and a content, and can obsolete another RFC (which is then shown as superseded).
+This application provides a way for authoring documents that share some common traits with IETF's RFC. These documents can be used to describe different aspects inside an organization. An RFC has a number, a category (informational, experimental or best current practice), a status (draft, proposed, final, rejected or obsolete), an abstract and a content. It can obsolete or update earlier RFCs, which then link back to it, and its page comments hold the discussion.
+
+The home page lists the RFCs through views (active, open for comments, drafts, rejected, obsolete, mine), each with the number of RFCs it holds. Wiki administrators get a maintenance page to close the drafts that nobody edited for two years, and a migration page to convert the data of version 1.x.
 
 * Project Lead: Clément Christiaens
 * Original author: [Fabio Mancinelli](https://www.xwiki.org/xwiki/bin/view/XWiki/fmancinelli)

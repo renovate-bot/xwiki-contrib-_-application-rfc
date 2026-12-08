@@ -30,7 +30,7 @@
   <artifactId>application-rfc-ui</artifactId>
   <name>RFC Application</name>
   <packaging>xar</packaging>
-  <description>Author documents that share common traits with IETF's Request for Comments (RFC): metadata, abstract, content, and "obsoletes" / "superseded by" relations between them.</description>
+  <description>Author documents that share common traits with IETF's Request for Comments (RFC): metadata, abstract, content, and "obsoletes" / "updates" relations between them.</description>
   <url>https://extensions.xwiki.org/xwiki/bin/view/Extension/RFC%20Application</url>
   <properties>
     <!-- Id of the extension up to version 1.2 (a single module), so that the Extension Manager upgrades it instead of
@@ -93,7 +93,7 @@
       <type>xar</type>
       <scope>runtime</scope>
     </dependency>
-    <!-- Script services used by the sheet, the home page and the migration page -->
+    <!-- Script services used by the sheet, the home page, the migration page and the maintenance page -->
     <dependency>
       <groupId>org.xwiki.platform</groupId>
       <artifactId>xwiki-platform-security-authorization-script</artifactId>
@@ -127,6 +127,13 @@
     <dependency>
       <groupId>org.xwiki.platform</groupId>
       <artifactId>xwiki-platform-csrf</artifactId>
+      <version>${platform.version}</version>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <!-- $xwiki.ssx and the XWiki.StyleSheetExtension class, used by the home page and the sheet -->
+      <groupId>org.xwiki.platform</groupId>
+      <artifactId>xwiki-platform-skin-skinx</artifactId>
       <version>${platform.version}</version>
       <scope>runtime</scope>
     </dependency>

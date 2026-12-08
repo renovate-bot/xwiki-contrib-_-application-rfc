@@ -204,7 +204,27 @@
     </rfcTitle>
     <status>
       <cache>0</cache>
-      <customDisplay/>
+      <customDisplay>{{velocity}}
+## The status is shown as a colored label. Editing falls back to the standard list field.
+#if ($type == 'edit')
+  {{html clean="false"}}$doc.displayEdit($field, $prefix, $object).replace('{{', '&amp;#123;&amp;#123;'){{/html}}
+#elseif ($type == 'hidden')
+  {{html clean="false"}}$doc.displayHidden($field, $prefix, $object).replace('{{', '&amp;#123;&amp;#123;'){{/html}}
+#else
+  #set ($labelStyles = {'draft': 'default', 'proposed': 'info', 'final': 'success', 'rejected': 'danger',
+    'obsolete': 'warning'})
+  #set ($labelStyle = $labelStyles.get("$!value"))
+  #if (!$labelStyle)
+    #set ($labelStyle = 'default')
+  #end
+  ## The standard display, already escaped for HTML.
+  #set ($statusLabel = "$!doc.displayView($field, $prefix, $object)")
+  #if ($statusLabel != '')
+    #set ($statusHTML = "&lt;span class='label label-$labelStyle rfc-status'&gt;$statusLabel&lt;/span&gt;")
+    {{html clean="false"}}$statusHTML.replace('{{', '&amp;#123;&amp;#123;'){{/html}}
+  #end
+#end
+{{/velocity}}</customDisplay>
       <defaultValue>draft</defaultValue>
       <disabled>0</disabled>
       <displayType>select</displayType>
@@ -224,7 +244,7 @@
       <unmodifiable>0</unmodifiable>
       <validationMessage/>
       <validationRegExp/>
-      <values>draft=Draft|proposed=Proposed|final=Final|rejected=Rejected</values>
+      <values>draft=Draft|proposed=Proposed|final=Final|rejected=Rejected|obsolete=Obsolete</values>
       <classType>com.xpn.xwiki.objects.classes.StaticListClass</classType>
     </status>
   </class>

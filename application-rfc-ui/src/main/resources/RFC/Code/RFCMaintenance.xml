@@ -1,0 +1,253 @@
+<?xml version="1.1" encoding="UTF-8"?>
+
+<!--
+ * See the NOTICE file distributed with this work for additional
+ * information regarding copyright ownership.
+ *
+ * This is free software; you can redistribute it and/or modify it
+ * under the terms of the GNU Lesser General Public License as
+ * published by the Free Software Foundation; either version 2.1 of
+ * the License, or (at your option) any later version.
+ *
+ * This software is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU
+ * Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public
+ * License along with this software; if not, write to the Free
+ * Software Foundation, Inc., 51 Franklin St, Fifth Floor, Boston, MA
+ * 02110-1301 USA, or see the FSF site: http://www.fsf.org.
+-->
+
+<xwikidoc version="1.6" reference="RFC.Code.RFCMaintenance" locale="">
+  <web>RFC.Code</web>
+  <name>RFCMaintenance</name>
+  <language/>
+  <defaultLanguage/>
+  <translation>0</translation>
+  <creator>xwiki:XWiki.Admin</creator>
+  <parent>RFC.Code.WebHome</parent>
+  <author>xwiki:XWiki.Admin</author>
+  <contentAuthor>xwiki:XWiki.Admin</contentAuthor>
+  <version>1.1</version>
+  <title>$services.localization.render('rfc.maintenance.title')</title>
+  <comment/>
+  <minorEdit>false</minorEdit>
+  <syntaxId>xwiki/2.1</syntaxId>
+  <hidden>true</hidden>
+  <enforceRequiredRights>true</enforceRequiredRights>
+  <content>{{velocity output="false"}}
+## This page enforces required rights (script), like every page of the application: the platform refuses to save a
+## page that declares more rights than "script", and such pages are reported below instead of failing the whole run.
+#set ($rfcClassName = 'RFC.Code.RFCClass')
+## A draft that nobody edited for that many years is considered stale. The home page uses the same delay for the
+## hint it shows to the administrators.
+#set ($staleAfterYears = 2)
+
+#**
+ * Outputs HTML that may contain user-controlled text (page titles) in a wiki syntax context: the HTML goes through a
+ * non-wiki HTML macro and the macro syntax markers are neutralized, so that a title containing macro syntax cannot
+ * break out of the macro.
+ *
+ * @param $html the HTML to output, already escaped for HTML
+ *#
+#macro (displaySafeHTML $html)
+{{html clean="false" wiki="false"}}$html.replace('{{', '&amp;#123;&amp;#123;'){{/html}}##
+#end
+
+#**
+ * Displays a list of links to the given pages with the reason each one failed.
+ *
+ * @param $reasons a map of page name to reason
+ *#
+#macro (displayFailedPageList $reasons)
+  &lt;ul&gt;
+    #foreach ($entry in $reasons.entrySet())
+      #set ($page = $xwiki.getDocument($entry.key))
+      &lt;li&gt;
+        #if ($page)
+          &lt;a href="$escapetool.xml($page.getURL())"&gt;$escapetool.xml($page.plainTitle)&lt;/a&gt;
+          &lt;span class="text-muted"&gt;($escapetool.xml($entry.key))&lt;/span&gt;
+        #else
+          $escapetool.xml($entry.key)
+        #end
+        : $escapetool.xml($entry.value)
+      &lt;/li&gt;
+    #end
+  &lt;/ul&gt;
+#end
+
+#**
+ * @return the message of the exception caught by the last #try block, or an empty string when there was none
+ *#
+#macro (getExceptionMessage $result)
+  #set ($macro.message = '')
+  #if ("$!exception" != '')
+    #if ($exception.cause)
+      #set ($macro.message = $exception.cause.message)
+    #else
+      #set ($macro.message = $exception.message)
+    #end
+  #end
+  #set ($result = $NULL)
+  #setVariable("$result" $macro.message)
+#end
+
+#**
+ * @return the drafts that nobody edited for $staleAfterYears years, least recently edited first, as a list of page
+ *         names
+ *#
+#macro (getStaleDrafts $result)
+  #set ($macro.limit = $datetool.calendar)
+  #set ($macro.offset = 0 - $staleAfterYears)
+  ## 1 is the calendar field of the year.
+  #set ($discard = $macro.limit.add(1, $macro.offset))
+  ## A translation of a page is not a draft of its own.
+  #set ($macro.statement = "from doc.object('RFC.Code.RFCClass') as rfc where rfc.status = 'draft'")
+  #set ($macro.statement = "$macro.statement and doc.date &lt; :limit and doc.translation = 0")
+  #set ($macro.statement = "$macro.statement and doc.fullName &lt;&gt; 'RFC.Code.RFCTemplate' order by doc.date")
+  #set ($macro.query = $services.query.xwql($macro.statement).bindValue('limit', $macro.limit.time))
+  #set ($macro.query = $macro.query.addFilter('hidden'))
+  #set ($result = $NULL)
+  #setVariable("$result" $macro.query.execute())
+#end
+
+#**
+ * Displays a list of links to the given drafts, with the date of their last edit.
+ *#
+#macro (displayStaleDraftList $pageNames)
+  &lt;ul&gt;
+    #foreach ($pageName in $pageNames)
+      #set ($page = $xwiki.getDocument($pageName))
+      &lt;li&gt;
+        #if ($page)
+          #set ($lastEdited = $services.localization.render('rfc.maintenance.staleDrafts.lastEdited',
+            [$xwiki.formatDate($page.date)]))
+          &lt;a href="$escapetool.xml($page.getURL())"&gt;$escapetool.xml($page.plainTitle)&lt;/a&gt;
+          &lt;span class="text-muted"&gt;($escapetool.xml($lastEdited))&lt;/span&gt;
+        #else
+          $escapetool.xml($pageName)
+        #end
+      &lt;/li&gt;
+    #end
+  &lt;/ul&gt;
+#end
+{{/velocity}}
+
+{{velocity}}
+#set ($wikiReference = $services.model.resolveDocument('XWiki.XWikiPreferences').wikiReference)
+#if (!$services.security.authorization.hasAccess('admin', $wikiReference))
+
+  {{error}}{{translation key="rfc.maintenance.accessDenied"/}}{{/error}}
+#else
+  #set ($isValidPost = $request.method == 'POST' &amp;&amp; $services.csrf.isTokenValid($request.form_token))
+  #if ($request.method == 'POST' &amp;&amp; !$isValidPost)
+
+    {{error}}{{translation key="rfc.maintenance.invalidToken"/}}{{/error}}
+  #end
+  ##
+  ## Close the stale drafts. The list is computed again here: a draft edited since the page was displayed is kept.
+  ##
+  #if ($isValidPost &amp;&amp; "$!request.rfcMaintenanceAction" == 'closeStaleDrafts')
+    #getStaleDrafts($draftsToClose)
+    #set ($closedDrafts = [])
+    #set ($notClosedDrafts = {})
+    #set ($closeComment = $services.localization.render('rfc.maintenance.staleDrafts.comment', [$staleAfterYears]))
+    #foreach ($pageName in $draftsToClose)
+      #set ($page = $xwiki.getDocument($pageName))
+      #if (!$page || !$services.security.authorization.hasAccess('edit', $page.documentReference))
+        #set ($reason = $services.localization.render('rfc.maintenance.reason.notEditable'))
+        #set ($discard = $notClosedDrafts.put($pageName, $reason))
+      #else
+        #set ($exception = $NULL)
+        #try()
+          #set ($discard = $page.getObject($rfcClassName).set('status', 'rejected'))
+          #set ($discard = $page.save($closeComment))
+        #end
+        #getExceptionMessage($saveError)
+        #if ($saveError != '')
+          #set ($discard = $notClosedDrafts.put($pageName, $saveError))
+        #else
+          #set ($discard = $closedDrafts.add($pageName))
+        #end
+      #end
+    #end
+
+    {{success}}{{translation key="rfc.maintenance.staleDrafts.closed" parameters="$closedDrafts.size()"/}}{{/success}}
+    #if (!$notClosedDrafts.isEmpty())
+      #set ($notClosedList = "#displayFailedPageList($notClosedDrafts)")
+
+      {{error}}
+        {{translation key="rfc.maintenance.staleDrafts.failed"/}}
+        #displaySafeHTML($notClosedList)
+        {{translation key="rfc.maintenance.staleDrafts.failed.rightsHint"/}}
+      {{/error}}
+    #end
+  #end
+  ##
+  ## Current state.
+  ##
+
+  == {{translation key="rfc.maintenance.staleDrafts.heading"/}} ==
+
+  {{translation key="rfc.maintenance.staleDrafts.description" parameters="$staleAfterYears"/}}
+
+  #getStaleDrafts($staleDrafts)
+  #if ($staleDrafts.isEmpty())
+    {{info}}{{translation key="rfc.maintenance.staleDrafts.none" parameters="$staleAfterYears"/}}{{/info}}
+  #else
+    #set ($staleDraftsList = "#displayStaleDraftList($staleDrafts)")
+    #displaySafeHTML($staleDraftsList)
+
+    {{html clean="false"}}
+    &lt;form method="post" action="$escapetool.xml($doc.getURL())"&gt;
+      &lt;input type="hidden" name="form_token" value="$escapetool.xml($services.csrf.token)" /&gt;
+      &lt;input type="hidden" name="rfcMaintenanceAction" value="closeStaleDrafts" /&gt;
+      #set ($closeLabel = $services.localization.render('rfc.maintenance.staleDrafts.close'))
+      &lt;button type="submit" class="btn btn-primary"&gt;$escapetool.xml($closeLabel)&lt;/button&gt;
+    &lt;/form&gt;
+    {{/html}}
+  #end
+#end
+{{/velocity}}</content>
+  <object>
+    <name>RFC.Code.RFCMaintenance</name>
+    <number>0</number>
+    <className>XWiki.RequiredRightClass</className>
+    <guid>2ed90f3b-0396-4ea2-9ef6-1f06efa04485</guid>
+    <class>
+      <name>XWiki.RequiredRightClass</name>
+      <customClass/>
+      <customMapping/>
+      <defaultViewSheet/>
+      <defaultEditSheet/>
+      <defaultWeb/>
+      <nameField/>
+      <validationScript/>
+      <level>
+        <cache>0</cache>
+        <disabled>0</disabled>
+        <displayType>select</displayType>
+        <multiSelect>0</multiSelect>
+        <name>level</name>
+        <number>1</number>
+        <picker>0</picker>
+        <prettyName>Level</prettyName>
+        <relationalStorage>0</relationalStorage>
+        <separator> </separator>
+        <separators> ,|</separators>
+        <size>1</size>
+        <sort>none</sort>
+        <unmodifiable>0</unmodifiable>
+        <validationMessage/>
+        <validationRegExp/>
+        <values>edit|script|wiki_admin|programming</values>
+        <classType>com.xpn.xwiki.objects.classes.StaticListClass</classType>
+      </level>
+    </class>
+    <property>
+      <level>script</level>
+    </property>
+  </object>
+</xwikidoc>

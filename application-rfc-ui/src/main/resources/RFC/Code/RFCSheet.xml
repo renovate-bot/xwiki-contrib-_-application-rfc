@@ -86,7 +86,7 @@
 
 #**
  * Displays links to the given RFC pages, separated by commas. The label of a link is "RFC 42: title" when the RFC has
- * a number and the title otherwise.
+ * a number and the title otherwise. The status of the linked RFC follows the link, unless it is final.
  *
  * @param $references the document references to link to
  *#
@@ -95,15 +95,27 @@
     #set ($linkedDocument = $xwiki.getDocument($reference))
     #set ($linkedObject = $linkedDocument.getObject($rfcClassName))
     #set ($linkedNumber = $NULL)
+    #set ($linkedStatus = '')
     #if ($linkedObject)
       #set ($linkedNumber = $linkedObject.getValue('number'))
+      #set ($linkedStatus = "$!linkedObject.getValue('status')")
     #end
     #if ("$!linkedNumber" != '')
-      #set ($linkLabel = $services.localization.render('rfc.sheet.linkLabel', [$linkedNumber, $linkedDocument.plainTitle]))
+      #set ($linkLabel = $services.localization.render('rfc.sheet.linkLabel',
+        [$linkedNumber, $linkedDocument.plainTitle]))
     #else
       #set ($linkLabel = $linkedDocument.plainTitle)
     #end
-    &lt;a href="$escapetool.xml($linkedDocument.getURL())"&gt;$escapetool.xml($linkLabel)&lt;/a&gt;#if ($foreach.hasNext), #end
+    #set ($linkStatusLabel = '')
+    #if ($linkedStatus != '' &amp;&amp; $linkedStatus != 'final')
+      #set ($linkStatusLabel = $services.localization.render("RFC.Code.RFCClass_status_$linkedStatus"))
+      #set ($linkStatusLabel = $services.localization.render('rfc.sheet.linkStatus', [$linkStatusLabel]))
+    #end
+    #set ($linkStatusHTML = '')
+    #if ($linkStatusLabel != '')
+      #set ($linkStatusHTML = " &lt;span class='text-muted'&gt;$escapetool.xml($linkStatusLabel)&lt;/span&gt;")
+    #end
+    &lt;a href="$escapetool.xml($linkedDocument.getURL())"&gt;$escapetool.xml($linkLabel)&lt;/a&gt;$linkStatusHTML#if ($foreach.hasNext), #end
   #end
 #end
 
@@ -128,6 +140,75 @@
   #end
   #set ($result = $NULL)
   #setVariable("$result" $macro.references)
+#end
+
+#**
+ * Splits RFCs that declare a relation to another RFC according to their status. Only an accepted RFC (final, or
+ * obsolete since then) makes the relation effective; a draft or a proposed RFC only announces it, and a rejected RFC
+ * never will, so it is left out.
+ *
+ * @param $references the document references of the RFCs to split
+ * @param $effective the name of the variable that receives the accepted RFCs
+ * @param $pending the name of the variable that receives the drafts and the proposed RFCs
+ *#
+#macro (splitRFCsByStatus $references $effective $pending)
+  #set ($macro.effective = [])
+  #set ($macro.pending = [])
+  #foreach ($reference in $references)
+    #set ($macro.status = "$!xwiki.getDocument($reference).getObject($rfcClassName).getValue('status')")
+    #if ($macro.status == 'final' || $macro.status == 'obsolete')
+      #set ($discard = $macro.effective.add($reference))
+    #elseif ($macro.status == 'draft' || $macro.status == 'proposed')
+      #set ($discard = $macro.pending.add($reference))
+    #end
+  #end
+  #set ($effective = $NULL)
+  #setVariable("$effective" $macro.effective)
+  #set ($pending = $NULL)
+  #setVariable("$pending" $macro.pending)
+#end
+
+#**
+ * Collects the RFCs that the displayed RFC obsoletes and that are not marked as obsolete (nor rejected), among those
+ * the current user can view.
+ *
+ * @param $result the name of the variable that receives the list of document references
+ *#
+#macro (findObsoletedNotMarked $result)
+  #set ($macro.references = [])
+  #foreach ($obsoletedName in $rfcObject.getValue('obsoletes'))
+    #set ($macro.reference = $services.model.resolveDocument($obsoletedName))
+    #if ($services.security.authorization.hasAccess('view', $macro.reference))
+      #set ($macro.object = $xwiki.getDocument($macro.reference).getObject($rfcClassName))
+      #if ($macro.object &amp;&amp; $markableStatuses.contains("$!macro.object.getValue('status')"))
+        #set ($discard = $macro.references.add($macro.reference))
+      #end
+    #end
+  #end
+  #set ($result = $NULL)
+  #setVariable("$result" $macro.references)
+#end
+
+#**
+ * Builds the form holding the button that marks RFCs as obsolete. The request names the displayed page, so that only
+ * the sheet of that page handles it.
+ *
+ * @param $action the value of the rfcAction request parameter
+ * @param $labelKey the translation key of the label of the button
+ * @param $result the name of the variable that receives the HTML of the form
+ *#
+#macro (getMarkObsoleteForm $action $labelKey $result)
+  #set ($macro.url = $escapetool.xml($doc.getURL()))
+  #set ($macro.token = $escapetool.xml($services.csrf.token))
+  #set ($macro.page = $escapetool.xml($rfcReference))
+  #set ($macro.label = $escapetool.xml($services.localization.render($labelKey)))
+  #set ($macro.form = "&lt;form method='post' action='$macro.url' class='rfc-mark-obsolete'&gt;")
+  #set ($macro.form = "$macro.form&lt;input type='hidden' name='form_token' value='$macro.token' /&gt;")
+  #set ($macro.form = "$macro.form&lt;input type='hidden' name='rfcAction' value='$escapetool.xml($action)' /&gt;")
+  #set ($macro.form = "$macro.form&lt;input type='hidden' name='rfcPage' value='$macro.page' /&gt;")
+  #set ($macro.form = "$macro.form&lt;button type='submit' class='btn btn-default btn-xs'&gt;$macro.label&lt;/button&gt;&lt;/form&gt;")
+  #set ($result = $NULL)
+  #setVariable("$result" $macro.form)
 #end
 {{/velocity}}
 
@@ -186,36 +267,177 @@
   #else
     ## Lays the metadata out on two columns when the screen is wide enough.
     #set ($discard = $xwiki.ssx.use('RFC.Code.RFCSheet'))
-    ## Reverse relations: the RFCs that obsolete or update this one.
-    #findRFCs("from doc.object('RFC.Code.RFCClass') as rfc where :rfc member of rfc.obsoletes" {'rfc': $doc.fullName} $obsoletedBy)
-    #findRFCs("from doc.object('RFC.Code.RFCClass') as rfc where :rfc member of rfc.updates" {'rfc': $doc.fullName} $updatedBy)
+    #set ($rfcStatus = "$!rfcObject.getValue('status')")
+    #set ($rfcReference = $services.model.serialize($doc.documentReference, 'default'))
+    ## The start of the queries on the other RFCs (a translation of a page is not an RFC of its own).
+    #set ($rfcQuery = "from doc.object('RFC.Code.RFCClass') as rfc where doc.translation = 0 and")
+    ## Reverse relations: the RFCs that obsolete or update this one, split between those that are accepted and those
+    ## that are still being written or discussed. A rejected RFC obsoletes or updates nothing: it is left out.
+    #findRFCs("$rfcQuery :rfc member of rfc.obsoletes" {'rfc': $doc.fullName} $obsoletedBy)
+    #findRFCs("$rfcQuery :rfc member of rfc.updates" {'rfc': $doc.fullName} $updatedBy)
+    #splitRFCsByStatus($obsoletedBy $obsoletingRFCs $pendingObsoletingRFCs)
+    #splitRFCsByStatus($updatedBy $updatingRFCs $pendingUpdatingRFCs)
+    ## Nothing changes the status of an RFC behind the back of its editors (that would take a listener, so more than
+    ## script right). Instead, once an accepted RFC obsoletes an RFC that is neither obsolete nor rejected, the people
+    ## who can edit are offered a button: on the obsoleted RFC, to mark it, and on the obsoleting RFC, to mark every
+    ## RFC it obsoletes.
+    #set ($markableStatuses = ['draft', 'proposed', 'final'])
+    #set ($isAccepted = $rfcStatus == 'final' || $rfcStatus == 'obsolete')
+    #set ($canMark = $hasEdit &amp;&amp; "$!request.rev" == '')
+    #set ($canMarkObsolete = $canMark &amp;&amp; $markableStatuses.contains($rfcStatus) &amp;&amp; !$obsoletingRFCs.isEmpty())
+    #set ($obsoletedNotMarked = [])
+    #if ($canMark &amp;&amp; $isAccepted)
+      #findObsoletedNotMarked($obsoletedNotMarked)
+    #end
+    ## The request must come from one of those buttons: it names this page.
+    #set ($markAction = "$!request.rfcAction")
+    #if ($xcontext.action == 'view' &amp;&amp; $request.method == 'POST' &amp;&amp; "$!request.rfcPage" == $rfcReference
+        &amp;&amp; ($markAction == 'markObsolete' || $markAction == 'markObsoleted'))
+      ## The RFCs that could not be marked, with the reason, as HTML list items.
+      #set ($notMarked = '')
+      #set ($markComment = $services.localization.render('rfc.sheet.markObsolete.comment'))
+      #if (!$services.csrf.isTokenValid($request.form_token))
+
+        {{error}}{{translation key="rfc.sheet.invalidToken"/}}{{/error}}
+      #elseif ($markAction == 'markObsolete' &amp;&amp; $canMarkObsolete)
+        #set ($discard = $rfcObject.set('status', 'obsolete'))
+        #set ($exception = $NULL)
+        #try()
+          #set ($discard = $doc.save($markComment))
+        #end
+        #if ("$!exception" == '')
+          #set ($discard = $response.sendRedirect($doc.getURL()))
+        #else
+          ## The page displayed below is the one that could not be saved: show its stored status.
+          #set ($discard = $rfcObject.set('status', $rfcStatus))
+          #set ($markError = "$!exception.cause.message")
+          #if ($markError == '')
+            #set ($markError = "$!exception.message")
+          #end
+          #set ($notMarked = "&lt;li&gt;$escapetool.xml($doc.plainTitle): $escapetool.xml($markError)&lt;/li&gt;")
+        #end
+      #elseif ($markAction == 'markObsoleted' &amp;&amp; !$obsoletedNotMarked.isEmpty())
+        #foreach ($obsoletedReference in $obsoletedNotMarked)
+          #set ($obsoletedDocument = $xwiki.getDocument($obsoletedReference))
+          #set ($markError = '')
+          #if (!$services.security.authorization.hasAccess('edit', $obsoletedReference))
+            #set ($markError = $services.localization.render('rfc.sheet.markObsolete.notEditable'))
+          #else
+            #set ($discard = $obsoletedDocument.getObject($rfcClassName).set('status', 'obsolete'))
+            #set ($exception = $NULL)
+            #try()
+              #set ($discard = $obsoletedDocument.save($markComment))
+            #end
+            #if ("$!exception" != '')
+              #set ($markError = "$!exception.cause.message")
+              #if ($markError == '')
+                #set ($markError = "$!exception.message")
+              #end
+            #end
+          #end
+          #if ($markError != '')
+            #set ($notMarked = "$notMarked&lt;li&gt;$escapetool.xml($obsoletedDocument.plainTitle): ")
+            #set ($notMarked = "$notMarked$escapetool.xml($markError)&lt;/li&gt;")
+          #end
+        #end
+        #if ($notMarked == '')
+          #set ($discard = $response.sendRedirect($doc.getURL()))
+        #else
+          ## Some of them may have been marked: look again.
+          #findObsoletedNotMarked($obsoletedNotMarked)
+        #end
+      #end
+      #if ($notMarked != '')
+        #set ($notMarked = "&lt;ul&gt;$notMarked&lt;/ul&gt;")
+
+        {{error}}
+          {{translation key="rfc.sheet.markObsolete.failed"/}}
+          #displaySafeHTML($notMarked)
+        {{/error}}
+      #end
+    #end
     ## Other RFCs carrying the same number, which happens when two RFCs are created at the same time.
     #set ($sameNumber = [])
     #set ($rfcNumber = $rfcObject.getValue('number'))
     #if ("$!rfcNumber" != '')
-      #findRFCs("from doc.object('RFC.Code.RFCClass') as rfc where rfc.number = :number and doc.fullName &lt;&gt; :self" {'number': $rfcNumber, 'self': $doc.fullName} $sameNumber)
+      #set ($sameNumberBindings = {'number': $rfcNumber, 'self': $doc.fullName})
+      #findRFCs("$rfcQuery rfc.number = :number and doc.fullName &lt;&gt; :self" $sameNumberBindings $sameNumber)
     #end
-    #if (!$obsoletedBy.isEmpty())
-      #set ($obsoletedByLinks = "#displayRFCLinks($obsoletedBy)")
-      {{warning}}
-        {{translation key="rfc.sheet.obsoletedWarning"/}} #displaySafeHTML($obsoletedByLinks)
-      {{/warning}}
+    ## In the messages below, two empty lines come before a form: the macro call above them takes one line break
+    ## away, and the form must be a block of its own, not a part of the paragraph of the message. The empty line
+    ## before each message makes the message itself a block.
+    #set ($obsoletingLinks = "#displayRFCLinks($obsoletingRFCs)")
+    #if ($rfcStatus == 'obsolete')
+      #if ($obsoletingRFCs.isEmpty())
+
+        {{warning}}{{translation key="rfc.sheet.obsoleteWarning"/}}{{/warning}}
+      #else
+
+        {{warning}}
+          {{translation key="rfc.sheet.obsoleteWarning"/}} {{translation key="rfc.sheet.replacedBy"/}} #displaySafeHTML($obsoletingLinks)
+        {{/warning}}
+      #end
+    #elseif (!$obsoletingRFCs.isEmpty())
+      #if ($canMarkObsolete)
+        #getMarkObsoleteForm('markObsolete' 'rfc.sheet.markObsolete' $markObsoleteForm)
+
+        {{warning}}
+          {{translation key="rfc.sheet.obsoletedWarning"/}} #displaySafeHTML($obsoletingLinks)
+
+
+          #displaySafeHTML($markObsoleteForm)
+        {{/warning}}
+      #else
+
+        {{warning}}
+          {{translation key="rfc.sheet.obsoletedWarning"/}} #displaySafeHTML($obsoletingLinks)
+        {{/warning}}
+      #end
+    #elseif (!$pendingObsoletingRFCs.isEmpty())
+      #set ($pendingObsoletingLinks = "#displayRFCLinks($pendingObsoletingRFCs)")
+
+      {{info}}
+        {{translation key="rfc.sheet.pendingObsoletionInfo"/}} #displaySafeHTML($pendingObsoletingLinks)
+      {{/info}}
     #end
     #if (!$sameNumber.isEmpty())
       #set ($sameNumberLinks = "#displayRFCLinks($sameNumber)")
+
       {{warning}}
         {{translation key="rfc.sheet.duplicateNumberWarning"/}} #displaySafeHTML($sameNumberLinks)
       {{/warning}}
     #end
-    #if (!$updatedBy.isEmpty())
-      #set ($updatedByLinks = "#displayRFCLinks($updatedBy)")
+    #if (!$updatingRFCs.isEmpty())
+      #set ($updatingLinks = "#displayRFCLinks($updatingRFCs)")
+
       {{info}}
-        {{translation key="rfc.sheet.updatedInfo"/}} #displaySafeHTML($updatedByLinks)
+        {{translation key="rfc.sheet.updatedInfo"/}} #displaySafeHTML($updatingLinks)
+      {{/info}}
+    #end
+    #if (!$pendingUpdatingRFCs.isEmpty())
+      #set ($pendingUpdatingLinks = "#displayRFCLinks($pendingUpdatingRFCs)")
+
+      {{info}}
+        {{translation key="rfc.sheet.pendingUpdateInfo"/}} #displaySafeHTML($pendingUpdatingLinks)
+      {{/info}}
+    #end
+    #if (!$obsoletedNotMarked.isEmpty())
+      #set ($obsoletedNotMarkedLinks = "#displayRFCLinks($obsoletedNotMarked)")
+      #getMarkObsoleteForm('markObsoleted' 'rfc.sheet.markObsoleted' $markObsoletedForm)
+
+      {{info}}
+        {{translation key="rfc.sheet.notMarkedInfo"/}} #displaySafeHTML($obsoletedNotMarkedLinks)
+
+
+        #displaySafeHTML($markObsoletedForm)
       {{/info}}
     #end
     #set ($commentsLabel = $services.localization.render('rfc.sheet.comments', [$doc.comments.size()]))
     #set ($commentsURL = "${doc.getURL()}${escapetool.h}Comments")
     #set ($discussionLink = "&lt;a href='$escapetool.xml($commentsURL)'&gt;$escapetool.xml($commentsLabel)&lt;/a&gt;")
+    ## The empty lines around the messages above and before the block below make each of them a block of its own.
+    ## Without them the messages are parts of a paragraph, displayed inline, and what they hold falls out of them.
+
     {{html wiki="true" clean="false"}}
     &lt;div class="xform rfc-metadata"&gt;
       &lt;dl&gt;
@@ -226,13 +448,7 @@
         #displayRFCEntry('rfc.sheet.author' $authorHTML)
         #displayRFCProperty('additionalAuthors')
         #displayRFCProperty('obsoletes')
-        #if (!$obsoletedBy.isEmpty())
-          #displayRFCEntry('rfc.sheet.obsoletedBy' $obsoletedByLinks)
-        #end
         #displayRFCProperty('updates')
-        #if (!$updatedBy.isEmpty())
-          #displayRFCEntry('rfc.sheet.updatedBy' $updatedByLinks)
-        #end
         #displayRFCEntry('rfc.sheet.discussion' $discussionLink)
       &lt;/dl&gt;
     &lt;/div&gt;
@@ -362,6 +578,10 @@
     grid-template-columns: max-content minmax(0, 1fr) max-content minmax(0, 1fr);
     column-gap: 2em;
   }
+}
+/* The button that marks the RFC as obsolete, under the message that tells why. */
+.rfc-mark-obsolete {
+  margin-top: .5em;
 }
 /* The abstract and the content keep the vertical layout, with a little more room between them. */
 .rfc-body dl &gt; dd {

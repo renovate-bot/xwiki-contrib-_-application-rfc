@@ -49,6 +49,7 @@ RFC.Code.RFCClass_status_draft=Draft
 RFC.Code.RFCClass_status_proposed=Proposed
 RFC.Code.RFCClass_status_final=Final
 RFC.Code.RFCClass_status_rejected=Rejected
+RFC.Code.RFCClass_status_obsolete=Obsolete
 RFC.Code.RFCClass_abstract=Abstract
 RFC.Code.RFCClass_content=Content
 RFC.Code.RFCClass_obsoletes=Obsoletes
@@ -58,7 +59,7 @@ RFC.Code.RFCClass_additionalAuthors=Additional authors
 # Class field hints (shown in edit mode)
 rfc.class.number.hint=Sequential number of the RFC, proposed automatically when the RFC is created.
 rfc.class.category.hint=Informational describes a practice or a system, experimental proposes a new way of doing things, best current practice describes rules and procedures that are widely adopted.
-rfc.class.status.hint=Draft while the RFC is being written, proposed once it is submitted for comments, final once it is accepted, rejected otherwise.
+rfc.class.status.hint=Draft while the RFC is being written, proposed once it is submitted for comments, final once it is accepted, rejected otherwise. Obsolete once it no longer applies, whether or not another RFC replaces it.
 rfc.class.abstract.hint=A short plain-text summary of the RFC, shown in the list of RFCs.
 rfc.class.obsoletes.hint=The earlier RFCs that this one replaces.
 rfc.class.updates.hint=The earlier RFCs that this one amends without replacing them.
@@ -70,12 +71,24 @@ rfc.home.description=A Request for Comments (RFC) is a document that describes a
 rfc.home.create=Create an RFC
 rfc.home.legacyDataWarning=Pages created with version 1.x of the RFC application were found. They must be migrated before they appear in the list below.
 rfc.home.legacyDataLink=Open the migration page
-rfc.home.filters.label=Show
-rfc.home.filters.all=All RFCs
-rfc.home.filters.draft=Drafts
-rfc.home.filters.proposed=Proposed
-rfc.home.filters.final=Final
-rfc.home.filters.mine=Mine
+rfc.home.staleDraftsInfo=Some drafts have not been edited for more than {0} years.
+rfc.home.staleDraftsLink=Open the maintenance page
+rfc.home.empty=There is no RFC yet.
+rfc.home.views.label=Views of the list of RFCs
+rfc.home.views.all=All
+rfc.home.views.all.hint=Every RFC, whatever its status.
+rfc.home.views.active=Active
+rfc.home.views.active.hint=The accepted RFCs that currently apply.
+rfc.home.views.proposed=Open for comments
+rfc.home.views.proposed.hint=The RFCs submitted for comments: read them and join the discussion.
+rfc.home.views.draft=Drafts
+rfc.home.views.draft.hint=The RFCs that are still being written.
+rfc.home.views.rejected=Rejected
+rfc.home.views.rejected.hint=The RFCs that were not accepted.
+rfc.home.views.obsolete=Obsolete
+rfc.home.views.obsolete.hint=The RFCs that no longer apply, whether another RFC replaced them or not.
+rfc.home.views.mine=Mine
+rfc.home.views.mine.hint=The RFCs you created.
 
 # Live Data columns
 rfc.livetable.number=Number
@@ -96,12 +109,22 @@ rfc.livetable.emptyvalue=-
 rfc.sheet.description=This sheet displays and edits the pages that hold an RFC object.
 rfc.sheet.noObject=This page has no RFC object, so the RFC sheet cannot display it.
 rfc.sheet.author=Author
-rfc.sheet.obsoletedBy=Obsoleted by
 rfc.sheet.obsoletedWarning=This RFC has been obsoleted by:
-rfc.sheet.updatedBy=Updated by
+rfc.sheet.obsoleteWarning=This RFC is obsolete.
+rfc.sheet.replacedBy=It was replaced by:
+rfc.sheet.pendingObsoletionInfo=This RFC would be obsoleted by the following RFCs, which are not final yet:
+rfc.sheet.notMarkedInfo=This RFC obsoletes the following RFCs, which are not marked as obsolete yet:
+rfc.sheet.markObsolete=Mark this RFC as obsolete
+rfc.sheet.markObsoleted=Mark them as obsolete
+rfc.sheet.markObsolete.comment=Marked as obsolete
+rfc.sheet.markObsolete.failed=The following RFCs could not be marked as obsolete:
+rfc.sheet.markObsolete.notEditable=you are not allowed to edit it
+rfc.sheet.invalidToken=The request was not accepted (invalid form token). Please try again.
 rfc.sheet.updatedInfo=This RFC has been updated by:
+rfc.sheet.pendingUpdateInfo=This RFC would be updated by the following RFCs, which are not final yet:
 rfc.sheet.duplicateNumberWarning=Another RFC has the same number:
 rfc.sheet.linkLabel=RFC {0,number,#}: {1}
+rfc.sheet.linkStatus=({0})
 rfc.sheet.discussion=Discussion
 rfc.sheet.comments={0,choice,0#No comments yet|1#1 comment|1&lt;{0} comments}
 
@@ -111,10 +134,25 @@ rfc.templateProvider.description=A Request for Comments: numbered, with a catego
 
 # Code space
 rfc.code.title=Code
-rfc.code.description=This page holds the technical pages of the RFC application: the class, the sheet, the template and its provider, the translations and the migration tool. Edit them only if you know what you are doing.
+rfc.code.description=This page holds the technical pages of the RFC application: the class, the sheet, the template and its provider, the translations, the migration tool and the maintenance tool. Edit them only if you know what you are doing.
 
 # Applications panel
 rfc.panel.label=RFCs
+
+# Maintenance
+rfc.maintenance.title=RFC maintenance
+rfc.maintenance.accessDenied=Only wiki administrators can use the maintenance page.
+rfc.maintenance.invalidToken=The request was not accepted (invalid form token). Please try again.
+rfc.maintenance.staleDrafts.heading=Stale drafts
+rfc.maintenance.staleDrafts.description=The drafts that have not been edited for more than {0} years are listed below. Closing them sets their status to “Rejected”. The pages are kept: anyone who can edit a closed draft can reopen it by changing its status back.
+rfc.maintenance.staleDrafts.none=No draft has been left unedited for more than {0} years.
+rfc.maintenance.staleDrafts.lastEdited=last edited on {0}
+rfc.maintenance.staleDrafts.close=Close these drafts
+rfc.maintenance.staleDrafts.closed={0} draft(s) were closed.
+rfc.maintenance.staleDrafts.failed=The following drafts could not be closed:
+rfc.maintenance.staleDrafts.failed.rightsHint=A page that declares required rights above "script" cannot be saved from this page. Change its status by hand, or lower its declared rights first.
+rfc.maintenance.staleDrafts.comment=Draft closed after more than {0} years without changes
+rfc.maintenance.reason.notEditable=you are not allowed to edit it
 
 # Migration from version 1.x
 rfc.migration.title=RFC data migration
